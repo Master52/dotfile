@@ -1,0 +1,16 @@
+#!/bin/sh
+
+
+paused=$(dunstctl is-paused) || exit 1
+if [ "$paused" = "false" ]; then
+	notify-send "DND SERVICE ACTIVATED!!"
+	sleep 1
+	dunstctl set-paused true || exit 1
+else
+	dunstctl set-paused false || exit 1
+	dunstctl close-all
+	notify-send "DND SERVICE DEACTIVATED!!"
+fi
+
+polybar-msg action '#dnd.hook.0' >/dev/null 2>&1 || :
+

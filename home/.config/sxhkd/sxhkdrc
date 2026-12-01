@@ -38,11 +38,14 @@ alt + shift + space
 #PIP MOCE
 alt + p
     bspc node -t '~floating'; \
-    bspc node -g sticky; \
+    bspc node -g sticky; :
     bspc node -l above rectangle=480x270+1420+790
-
 alt + space
-    bspc node -f next.local
+	bspc node -g sticky
+
+#Selecting windwos
+# alt + space
+#    bspc node -f next.local
 alt + m
     bspc desktop -l next
 alt + b
