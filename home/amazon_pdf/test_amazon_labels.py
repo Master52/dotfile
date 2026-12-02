@@ -313,6 +313,69 @@ class EdgeCaseTests(unittest.TestCase):
                 self.assertIn('[2x] Widget A (Pack of 2)', text)
                 self.assertIn('[1x] Widget B - Blue', text)
 
+    def test_sticker_layout_scales_and_shifts_four_labels_without_changing_image_pixels(self):
+        image = pdf.Pixmap(pdf.csGRAY, pdf.IRect(0, 0, 1216, 1824), False)
+        image.clear_with(255)
+        label = app.Label(image.tobytes('png'), 1216, 1824, [app.Product('Widget', 1)], 1, 'top')
+        with tempfile.TemporaryDirectory() as temporary:
+            plain = Path(temporary) / 'plain.pdf'
+            adjusted = Path(temporary) / 'adjusted.pdf'
+            app.render_labels([label] * 4, plain, app.load_fonts())
+            app.render_labels([label] * 4, adjusted, app.load_fonts(), app.LabelPlacement(92, 1, 2))
+            with pdf.open(plain) as before, pdf.open(adjusted) as after:
+                self.assertEqual(after[0].rect, before[0].rect)
+                self.assertEqual(after[0].get_text(), before[0].get_text())
+                original_images = before[0].get_image_info(hashes=True)
+                adjusted_images = after[0].get_image_info(hashes=True)
+                self.assertEqual(len(adjusted_images), 8)
+                self.assertEqual([info['digest'] for info in adjusted_images],
+                                 [info['digest'] for info in original_images])
+                for index, (original, moved) in enumerate(zip(original_images, adjusted_images)):
+                    center_x = 148.75 + (index // 2 % 2) * 297.5
+                    center_y = 210.5 + (index // 4) * 421
+                    x, y, _, _ = original['bbox']
+                    new_x, new_y, _, _ = moved['bbox']
+                    self.assertAlmostEqual(new_x, center_x + (x - center_x) * .92 + 72 / 25.4, delta=.02)
+                    self.assertAlmostEqual(new_y, center_y + (y - center_y) * .92 + 144 / 25.4, delta=.02)
+        with self.assertRaisesRegex(app.LayoutError, 'outside its quarter'):
+            app.LabelPlacement(92, 10, 0).geometry()
+
+    def test_tighter_line_spacing_keeps_full_long_product_name(self):
+        fonts = app.load_fonts()
+        name = 'W' * 240
+        image = pdf.Pixmap(pdf.csGRAY, pdf.IRect(0, 0, 1216, 1824), False)
+        image.clear_with(255)
+        label = app.Label(image.tobytes('png'), 1216, 1824, [app.Product(name, 1)], 1, 'top')
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'long-name.pdf'
+            app.render_labels([label], path, fonts)
+            with pdf.open(path) as document:
+                lines = document[0].get_text().splitlines()
+                self.assertEqual(lines[0], 'QTY: 1')
+                self.assertEqual(len(lines[1:]), 6)
+                self.assertEqual(''.join(lines[1:]), name)
+
+    def test_cli_preview_exports_selected_sheet_from_the_adjusted_pdf(self):
+        import struct
+        image = pdf.Pixmap(pdf.csGRAY, pdf.IRect(0, 0, 1216, 1824), False)
+        labels = []
+        for index in range(5):
+            image.clear_with(255 - index)
+            labels.append(app.Label(image.tobytes('png'), 1216, 1824, [app.Product('Widget', 1)], 1, 'top'))
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'labels.pdf'
+            args = ['source.pdf', '-o', str(path), '--scale', '92', '--offset-y-mm', '1']
+            with patch.object(app, 'extract_labels', return_value=labels):
+                with self.assertRaisesRegex(app.LayoutError, 'between 1 and 2'):
+                    app.main([*args, '--preview=3'])
+                self.assertFalse(path.exists())
+                app.main([*args, '--preview=2'])
+            preview = path.with_name('labels-preview-2.png').read_bytes()
+            self.assertEqual(struct.unpack('>II', preview[16:24]), (1190, 1684))
+            with pdf.open(path) as document:
+                expected = document[1].get_pixmap(matrix=pdf.Matrix(2, 2), alpha=False).tobytes('png')
+                self.assertEqual(preview, expected)
+
     def test_duplicate_input_paths_rejected(self):
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit), patch.object(app, 'extract_labels') as extract:
             app.main(['same.pdf', './same.pdf', '--dry-run'])

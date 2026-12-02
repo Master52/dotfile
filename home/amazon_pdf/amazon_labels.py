@@ -7,6 +7,7 @@ from collections import OrderedDict
 import csv
 from dataclasses import dataclass
 import hashlib
+from math import isfinite
 from pathlib import Path
 import re
 import sys
@@ -373,26 +374,49 @@ def wrap(text: str, width: float, font: pdf.Font, size: float) -> list[str]:
 
 
 def write_fitted(page: pdf.Page, rect: pdf.Rect, text: str, font: pdf.Font,
-                 fontname: str = 'normal', preferred: float = 7.5, minimum: float = 6.5):
+                 fontname: str = 'normal', preferred: float = 7.5, minimum: float = 6.5,
+                 *, scale: float = 1):
     unsupported = sorted({ord(char) for char in text if not char.isspace() and not font.has_glyph(ord(char))})
     if unsupported:
         raise LayoutError('Product name contains unsupported font characters: ' +
                           ', '.join(f'U+{code:04X}' for code in unsupported))
-    size = preferred
-    while size >= minimum - .01:
-        lines = wrap(text, rect.width, font, size)
-        line_height = size * 1.25
-        if len(lines) * line_height <= rect.height:
-            baseline = rect.y0 + size
-            for line in lines:
-                page.insert_text((rect.x0, baseline), line, fontname=fontname, fontsize=size)
-                baseline += line_height
-            return
-        size -= .25
+    for spacing in (1.25, 1.15):
+        size = preferred
+        while size >= minimum - .01:
+            lines = wrap(text, rect.width / scale, font, size)
+            line_height = size * spacing * scale
+            if len(lines) * line_height <= rect.height + 1e-6:
+                baseline = rect.y0 + size * scale
+                for line in lines:
+                    page.insert_text((rect.x0, baseline), line, fontname=fontname, fontsize=size * scale)
+                    baseline += line_height
+                return
+            size -= .25
     raise LayoutError('Full product name does not fit legibly in a four-label sheet; manual review needed.')
 
 
-def render_labels(labels: list[Label], destination: Path, fonts: tuple[Path, Path]):
+@dataclass(frozen=True)
+class LabelPlacement:
+    scale_percent: float = 100
+    offset_x_mm: float = 0
+    offset_y_mm: float = 0
+
+    def geometry(self) -> tuple[float, float, float]:
+        scale = self.scale_percent / 100
+        right = self.offset_x_mm * 72 / 25.4
+        down = self.offset_y_mm * 72 / 25.4
+        if not all(isfinite(value) for value in (scale, right, down)) or not .85 <= scale <= 1:
+            raise LayoutError('Enter a label scale between 85% and 100% and valid shifts in millimetres.')
+        inset_x, inset_y = (1 - scale) * A4[0] / 4, (1 - scale) * A4[1] / 4
+        if abs(right) > inset_x + 1e-6 or abs(down) > inset_y + 1e-6:
+            raise LayoutError('This shift would move a label outside its quarter of the sheet. '
+                              'Use a smaller shift or reduce the label scale.')
+        return scale, inset_x + right, inset_y + down
+
+
+def render_labels(labels: list[Label], destination: Path, fonts: tuple[Path, Path],
+                  placement: LabelPlacement = LabelPlacement()):
+    scale, right, down = placement.geometry()
     normal = pdf.Font(fontfile=str(fonts[0]))
     with pdf.open() as output:
         for number, label in enumerate(labels):
@@ -400,33 +424,45 @@ def render_labels(labels: list[Label], destination: Path, fonts: tuple[Path, Pat
                 page = output.new_page(width=A4[0], height=A4[1])
                 page.insert_font(fontname='normal', fontfile=str(fonts[0]))
                 page.insert_font(fontname='bold', fontfile=str(fonts[1]))
-            x, y = (number % 2) * 297.5, ((number % 4) // 2) * 421
+            x, y = (number % 2) * 297.5 + right, ((number % 4) // 2) * 421 + down
+
+            def box(left, top, right, bottom):
+                return pdf.Rect(x + left * scale, y + top * scale,
+                                x + right * scale, y + bottom * scale)
+
             # The source is ONLY the embedded shipping label, never the invoice PDF.
             # Reuse original image pixels; expand its existing blank product gap.
             with pdf.open() as source:
                 image_page = source.new_page(width=label.width, height=label.height)
                 image_page.insert_image(image_page.rect, stream=label.image)
                 width = 250.0
-                left = x + (297.5 - width) / 2
+                left = (297.5 - width) / 2
                 main_height = 1348 * width / label.width
                 route_height = (label.height - 1500) * width / label.width
-                page.show_pdf_page(pdf.Rect(left, y + 5, left + width, y + 5 + main_height),
+                page.show_pdf_page(box(left, 5, left + width, 5 + main_height),
                                    source, clip=pdf.Rect(0, 0, label.width, 1348))
-                page.show_pdf_page(pdf.Rect(left, y + 352, left + width, y + 352 + route_height),
+                page.show_pdf_page(box(left, 352, left + width, 352 + route_height),
                                    source, clip=pdf.Rect(0, 1500, label.width, label.height))
             total = sum(item.quantity for item in label.products)
             heading = f'QTY: {total}' if len(label.products) == 1 else f'{len(label.products)} PRODUCTS | TOTAL QTY: {total}'
-            head = pdf.Rect(x + 12, y + 287, x + 285.5, y + 302)
+            head = box(12, 287, 285.5, 302)
             if total > 1:
-                page.draw_rect(head, color=(0, 0, 0), fill=(.94, .94, .94), width=1)
-            page.insert_text((head.x0 + 4, head.y0 + 11), heading, fontname='bold', fontsize=10)
+                page.draw_rect(head, color=(0, 0, 0), fill=(.94, .94, .94), width=scale)
+            page.insert_text((x + 16 * scale, y + 298 * scale), heading, fontname='bold', fontsize=10 * scale)
             description = (' '.join(f'[{item.quantity}x] {item.name}' for item in label.products)
                            if len(label.products) > 1 else label.products[0].name)
-            write_fitted(page, pdf.Rect(x + 12, y + 305, x + 285.5, y + 350), description, normal)
+            write_fitted(page, box(12, 305, 285.5, 350), description, normal, scale=scale)
         output.set_metadata({'title': 'Amazon Easy Ship labels - full product names',
                              'creator': 'amazon-labels'})
         output.subset_fonts()
         output.save(destination, garbage=4, deflate=True)
+
+
+def render_label_preview(source: Path, destination: Path, sheet: int):
+    with pdf.open(source) as document:
+        if not 1 <= sheet <= len(document):
+            raise LayoutError(f'Preview sheet must be between 1 and {len(document)}.')
+        document[sheet - 1].get_pixmap(matrix=pdf.Matrix(2, 2), alpha=False).save(destination)
 
 
 def grouped_products(batches: list[tuple[Path, list[Label]]]):
@@ -490,7 +526,19 @@ def main(argv=None):
     extras.add_argument('--packing-list', action='store_true', help='Also create a product-wise packing-list PDF/CSV')
     extras.add_argument('--labels-only', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--dry-run', action='store_true', help='Validate and count without creating output')
+    parser.add_argument('--scale', type=float, default=100, metavar='PERCENT',
+                        help='Scale each label within its A4 quarter (85–100, default: 100)')
+    parser.add_argument('--offset-x-mm', type=float, default=0, metavar='MM',
+                        help='Shift all labels horizontally. Positive values move right')
+    parser.add_argument('--offset-y-mm', type=float, default=0, metavar='MM',
+                        help='Shift all labels vertically. Positive values move down')
+    parser.add_argument('--preview', nargs='?', type=int, const=1, metavar='SHEET',
+                        help='Also save a PNG preview of the chosen sheet (default: first sheet)')
     args = parser.parse_args(argv)
+    placement = LabelPlacement(args.scale, args.offset_x_mm, args.offset_y_mm)
+    placement.geometry()
+    if args.dry_run and args.preview is not None:
+        parser.error('--preview requires output. Omit --dry-run to make a preview.')
     started = time.monotonic()
     paths = args.files or sorted((BASE / 'input').glob('*.pdf'))
     if not paths:
@@ -528,6 +576,10 @@ def main(argv=None):
     if args.dry_run:
         print(f'Validated {parcels} labels, {units} ordered units. No output created.')
         return
+    pages = (parcels + 3) // 4
+    if args.preview is not None and not 1 <= args.preview <= pages:
+        raise LayoutError(f'Preview sheet must be between 1 and {pages}.')
+    preview = destination.with_name(f'{destination.stem}-preview-{args.preview}.png') if args.preview is not None else None
     destination.parent.mkdir(parents=True, exist_ok=True)
     packing = destination.with_name(destination.stem + '-packing-list.pdf')
     if args.packing_list and (packing.exists() or packing.with_suffix('.csv').exists()):
@@ -540,15 +592,22 @@ def main(argv=None):
     # Replace the prior final PDF only after the new one is fully written.
     with tempfile.TemporaryDirectory(prefix='.amazon-labels-', dir=destination.parent) as temporary:
         stage = Path(temporary)
-        render_labels([label for _, labels in batches for label in labels], stage / 'labels.pdf', fonts)
+        render_labels([label for _, labels in batches for label in labels], stage / 'labels.pdf', fonts, placement)
         if args.packing_list:
             render_packing_list(batches, stage / 'packing-list.pdf', fonts)
+        if preview is not None:
+            render_label_preview(stage / 'labels.pdf', stage / 'preview.png', args.preview)
         (stage / 'labels.pdf').replace(destination)
+        if preview is not None:
+            (stage / 'preview.png').replace(preview)
         if args.packing_list:
             (stage / 'packing-list.pdf').replace(packing)
             (stage / 'packing-list.csv').replace(packing.with_suffix('.csv'))
     print(f'Done: {parcels} labels, {units} ordered units in {time.monotonic() - started:.2f}s')
     print(f'Output: {destination}')
+    if preview is not None:
+        print(f'Preview: {preview}')
+    print('Print the PDF on A4 at Actual size / 100%, one PDF page per sheet.')
 
 
 if __name__ == '__main__':
