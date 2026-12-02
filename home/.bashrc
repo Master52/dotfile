@@ -46,6 +46,8 @@ alias ll="ls -al"
 
 # Default graphical terminal.
 export TERMINAL=kitty
+export EDITOR=nvim
+export VISUAL=nvim
 
 
 # Added by Antigravity CLI installer
