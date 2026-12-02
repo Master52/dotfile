@@ -7,4 +7,4 @@ application/x-bittorrent=torrent-terminal.desktop
 x-scheme-handler/magnet=torrent-terminal.desktop
 
 [Added Associations]
-application/pdf=org.pwmt.zathura.desktop;
+application/pdf=firefox.desktop;org.pwmt.zathura.desktop;
