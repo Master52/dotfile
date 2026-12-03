@@ -5,7 +5,7 @@ umask 077
 
 if [[ ${1:-} != --terminal ]]; then
     exec "$HOME/.local/bin/kitty" --class AmazonLabels \
-        --title 'Amazon labels: Space = select | Enter = process | q = cancel' \
+        --title 'Amazon labels: Space = select | Enter = continue | q = cancel' \
         --config "$HOME/.config/kitty/yazi.conf" --directory "$HOME/Downloads" \
         "$HOME/.local/bin/amazon-labels-pick" --terminal
 fi
@@ -39,7 +39,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
 cd "$HOME/Downloads" || fail 'Downloads folder is unavailable.'
-printf 'Select PDF(s) with Space, then Enter to process. q cancels.\n'
+printf 'Select PDF(s) with Space, then Enter to continue. q cancels.\n'
 yazi --chooser-file "$workdir/selected" "$HOME/Downloads" || exit 0
 [[ -s $workdir/selected ]] || exit 0
 mapfile -t files < "$workdir/selected"
@@ -47,9 +47,56 @@ for file in "${files[@]}"; do
     [[ -f $file && ${file,,} == *.pdf ]] || fail 'Select only existing PDF files. No files were processed.'
 done
 
+options=()
+printf '\nPDFs in print order:\n'
+for index in "${!files[@]}"; do
+    printf '  %d. %s\n' "$((index + 1))" "${files[index]##*/}"
+done
+read -r -p 'Enter to prepare with defaults, o for options, or q to cancel: ' action || exit 0
+case ${action,,} in
+    '') ;;
+    q) exit 0 ;;
+    o)
+        if (( ${#files[@]} > 1 )); then
+            read -r -a order -p 'File numbers in print order (Enter keeps current order): ' || exit 0
+            if (( ${#order[@]} )); then
+                (( ${#order[@]} == ${#files[@]} )) || fail 'List each file number exactly once.'
+                declare -A by_number
+                for index in "${!files[@]}"; do
+                    by_number[$((index + 1))]=${files[index]}
+                done
+                ordered=()
+                for number in "${order[@]}"; do
+                    [[ $number =~ ^[1-9][0-9]*$ && ${by_number[$number]+present} ]] ||
+                        fail 'List each file number exactly once.'
+                    ordered+=("${by_number[$number]}")
+                    unset 'by_number[$number]'
+                done
+                files=("${ordered[@]}")
+            fi
+        fi
+        read -r -p 'Adjust for pre-cut sticker paper? [y/N] ' adjust || exit 0
+        if [[ ${adjust,,} == y ]]; then
+            read -r -p 'Label scale (85–100%, default 92): ' scale || exit 0
+            read -r -p 'Horizontal shift in mm (positive moves right, default 0): ' right || exit 0
+            read -r -p 'Vertical shift in mm (positive moves down, default 0): ' down || exit 0
+            options+=("--scale=${scale:-92}" "--offset-x-mm=${right:-0}" "--offset-y-mm=${down:-0}")
+        fi
+        read -r -p 'Create packing list PDF and CSV? [y/N] ' packing || exit 0
+        if [[ ${packing,,} == y ]]; then
+            options+=(--packing-list)
+        fi
+        read -r -p 'Save a PNG preview of sheet number (Enter skips): ' sheet || exit 0
+        if [[ -n $sheet ]]; then
+            options+=("--preview=$sheet")
+        fi
+        ;;
+    *) fail 'Choose Enter, o, or q.' ;;
+esac
+
 notify 'Amazon labels' 'Processing selected PDFs…'
 printf '\nProcessing %s selected PDF(s)…\n\n' "${#files[@]}"
-if ! "$HOME/.local/bin/amazon-labels" -o "$HOME/Downloads/amazon-labels.pdf" -- "${files[@]}" >"$workdir/process.log" 2>&1; then
+if ! "$HOME/.local/bin/amazon-labels" -o "$HOME/Downloads/amazon-labels.pdf" "${options[@]}" -- "${files[@]}" >"$workdir/process.log" 2>&1; then
     cat "$workdir/process.log"
     fail 'Could not process these PDFs. See the terminal for details; the previous final PDF is unchanged.'
 fi
