@@ -52,3 +52,14 @@ export VISUAL=nvim
 
 # Added by Antigravity CLI installer
 export PATH="/home/master/.local/bin:$PATH"
+
+if command -v fzf >/dev/null 2>&1; then
+    export FZF_DEFAULT_OPTS=" \
+      --color=bg+:#3b4252,bg:#2e3440,spinner:#8fbcbb,hl:#88c0d0 \
+      --color=fg:#d8dee9,header:#81a1c1,info:#ebcb8b,pointer:#88c0d0 \
+      --color=marker:#a3be8c,fg+:#eceff4,prompt:#88c0d0,hl+:#88c0d0 \
+      --color=border:#4c566a"
+    eval "$(fzf --bash)"
+fi
+
+
