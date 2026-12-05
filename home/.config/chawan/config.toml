@@ -1,0 +1,23 @@
+# Chawan configuration (managed via ~/dotfile)
+# See `cha about:chawan` or `man cha-config` for all options.
+
+[start]
+visual-home = "https://lite.duckduckgo.com"
+console-buffer = true
+
+[search]
+wrap = true
+
+[buffer]
+images = true
+styling = true
+# Enable JavaScript only where needed via [[siteconf]] if desired, or set true globally
+scripting = false
+
+[display]
+color-mode = "auto"
+format-mode = "auto"
+# Works natively in Kitty (and inside tmux with allow-passthrough on)
+image-mode = "kitty"
+highlight-color = "cyan"
+set-title = true
