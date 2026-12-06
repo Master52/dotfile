@@ -448,6 +448,44 @@ class EdgeCaseTests(unittest.TestCase):
         with self.assertRaisesRegex(app.LayoutError, 'incomplete'):
             app.bordered_products(None, 0, drawings, textpage)
 
+    def test_four_by_six_renders_one_label_per_4x6_page_and_preserves_images(self):
+        import struct
+        image = pdf.Pixmap(pdf.csGRAY, pdf.IRect(0, 0, 1216, 1824), False)
+        labels = []
+        for index in range(3):
+            image.clear_with(255 - index)
+            labels.append(app.Label(image.tobytes('png'), 1216, 1824, [app.Product(f'Widget {index}', 1)], 1, 'top'))
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'thermal.pdf'
+            args = ['source.pdf', '-o', str(path), '--4x6', '--scale', '92', '--offset-y-mm', '1']
+            with patch.object(app, 'extract_labels', return_value=labels):
+                with self.assertRaisesRegex(app.LayoutError, 'between 1 and 3'):
+                    app.main([*args, '--preview=4'])
+                app.main([*args, '--preview=3'])
+            preview = path.with_name('thermal-preview-3.png').read_bytes()
+            self.assertEqual(struct.unpack('>II', preview[16:24]), (576, 864))
+            with pdf.open(path) as document:
+                self.assertEqual(len(document), 3)
+                for index, page in enumerate(document):
+                    self.assertEqual(tuple(page.rect)[2:], app.FOUR_BY_SIX)
+                    self.assertIn(f'Widget {index}', page.get_text())
+                    self.assertEqual(len(page.get_image_info()), 2)
+
+    def test_four_by_six_long_product_name_fits_all_characters(self):
+        fonts = app.load_fonts()
+        name = 'W' * 240
+        image = pdf.Pixmap(pdf.csGRAY, pdf.IRect(0, 0, 1216, 1824), False)
+        image.clear_with(255)
+        label = app.Label(image.tobytes('png'), 1216, 1824, [app.Product(name, 1)], 1, 'top')
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'long-name-4x6.pdf'
+            app.render_labels([label], path, fonts, four_by_six=True)
+            with pdf.open(path) as document:
+                self.assertEqual(tuple(document[0].rect)[2:], app.FOUR_BY_SIX)
+                lines = document[0].get_text().splitlines()
+                self.assertEqual(lines[0], 'QTY: 1')
+                self.assertEqual(''.join(lines[1:]), name)
+
 
 if __name__ == '__main__':
     unittest.main()

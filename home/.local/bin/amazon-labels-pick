@@ -75,6 +75,10 @@ case ${action,,} in
                 files=("${ordered[@]}")
             fi
         fi
+        read -r -p 'Format for 4x6 thermal label printer? [y/N] ' thermal || exit 0
+        if [[ ${thermal,,} == y ]]; then
+            options+=(--4x6)
+        fi
         read -r -p 'Adjust for pre-cut sticker paper? [y/N] ' adjust || exit 0
         if [[ ${adjust,,} == y ]]; then
             read -r -p 'Label scale (85–100%, default 92): ' scale || exit 0

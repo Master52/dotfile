@@ -18,6 +18,7 @@ import pymupdf as pdf
 
 BASE = Path(__file__).resolve().parent
 A4 = (595.0, 842.0)
+FOUR_BY_SIX = (288.0, 432.0)
 FONT_DIR = Path('/usr/share/fonts/TTF')
 
 
@@ -401,13 +402,13 @@ class LabelPlacement:
     offset_x_mm: float = 0
     offset_y_mm: float = 0
 
-    def geometry(self) -> tuple[float, float, float]:
+    def geometry(self, slot_size: tuple[float, float] = (A4[0] / 2, A4[1] / 2)) -> tuple[float, float, float]:
         scale = self.scale_percent / 100
         right = self.offset_x_mm * 72 / 25.4
         down = self.offset_y_mm * 72 / 25.4
         if not all(isfinite(value) for value in (scale, right, down)) or not .85 <= scale <= 1:
             raise LayoutError('Enter a label scale between 85% and 100% and valid shifts in millimetres.')
-        inset_x, inset_y = (1 - scale) * A4[0] / 4, (1 - scale) * A4[1] / 4
+        inset_x, inset_y = (1 - scale) * slot_size[0] / 2, (1 - scale) * slot_size[1] / 2
         if abs(right) > inset_x + 1e-6 or abs(down) > inset_y + 1e-6:
             raise LayoutError('This shift would move a label outside its quarter of the sheet. '
                               'Use a smaller shift or reduce the label scale.')
@@ -415,16 +416,24 @@ class LabelPlacement:
 
 
 def render_labels(labels: list[Label], destination: Path, fonts: tuple[Path, Path],
-                  placement: LabelPlacement = LabelPlacement()):
-    scale, right, down = placement.geometry()
+                  placement: LabelPlacement = LabelPlacement(), *, four_by_six: bool = False):
+    slot_w, slot_h = FOUR_BY_SIX if four_by_six else (A4[0] / 2, A4[1] / 2)
+    scale, right, down = placement.geometry((slot_w, slot_h))
+    margin_x = 10.0 if four_by_six else 12.0
+    desc_bottom = 354.0 if four_by_six else 350.0
+    route_top = 357.0 if four_by_six else 352.0
     normal = pdf.Font(fontfile=str(fonts[0]))
     with pdf.open() as output:
         for number, label in enumerate(labels):
-            if number % 4 == 0:
-                page = output.new_page(width=A4[0], height=A4[1])
+            if four_by_six or number % 4 == 0:
+                page_w, page_h = FOUR_BY_SIX if four_by_six else A4
+                page = output.new_page(width=page_w, height=page_h)
                 page.insert_font(fontname='normal', fontfile=str(fonts[0]))
                 page.insert_font(fontname='bold', fontfile=str(fonts[1]))
-            x, y = (number % 2) * 297.5 + right, ((number % 4) // 2) * 421 + down
+            if four_by_six:
+                x, y = right, down
+            else:
+                x, y = (number % 2) * slot_w + right, ((number % 4) // 2) * slot_h + down
 
             def box(left, top, right, bottom):
                 return pdf.Rect(x + left * scale, y + top * scale,
@@ -436,22 +445,22 @@ def render_labels(labels: list[Label], destination: Path, fonts: tuple[Path, Pat
                 image_page = source.new_page(width=label.width, height=label.height)
                 image_page.insert_image(image_page.rect, stream=label.image)
                 width = 250.0
-                left = (297.5 - width) / 2
+                left = (slot_w - width) / 2
                 main_height = 1348 * width / label.width
                 route_height = (label.height - 1500) * width / label.width
                 page.show_pdf_page(box(left, 5, left + width, 5 + main_height),
                                    source, clip=pdf.Rect(0, 0, label.width, 1348))
-                page.show_pdf_page(box(left, 352, left + width, 352 + route_height),
+                page.show_pdf_page(box(left, route_top, left + width, route_top + route_height),
                                    source, clip=pdf.Rect(0, 1500, label.width, label.height))
             total = sum(item.quantity for item in label.products)
             heading = f'QTY: {total}' if len(label.products) == 1 else f'{len(label.products)} PRODUCTS | TOTAL QTY: {total}'
-            head = box(12, 287, 285.5, 302)
+            head = box(margin_x, 287, slot_w - margin_x, 302)
             if total > 1:
                 page.draw_rect(head, color=(0, 0, 0), fill=(.94, .94, .94), width=scale)
-            page.insert_text((x + 16 * scale, y + 298 * scale), heading, fontname='bold', fontsize=10 * scale)
+            page.insert_text((x + (margin_x + 4) * scale, y + 298 * scale), heading, fontname='bold', fontsize=10 * scale)
             description = (' '.join(f'[{item.quantity}x] {item.name}' for item in label.products)
                            if len(label.products) > 1 else label.products[0].name)
-            write_fitted(page, box(12, 305, 285.5, 350), description, normal, scale=scale)
+            write_fitted(page, box(margin_x, 305, slot_w - margin_x, desc_bottom), description, normal, scale=scale)
         output.set_metadata({'title': 'Amazon Easy Ship labels - full product names',
                              'creator': 'amazon-labels'})
         output.subset_fonts()
@@ -526,8 +535,10 @@ def main(argv=None):
     extras.add_argument('--packing-list', action='store_true', help='Also create a product-wise packing-list PDF/CSV')
     extras.add_argument('--labels-only', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--dry-run', action='store_true', help='Validate and count without creating output')
+    parser.add_argument('--4x6', dest='four_by_six', action='store_true',
+                        help='Render one shipping label per 4x6 inch page for thermal printers')
     parser.add_argument('--scale', type=float, default=100, metavar='PERCENT',
-                        help='Scale each label within its A4 quarter (85–100, default: 100)')
+                        help='Scale each label within its page/quarter (85–100, default: 100)')
     parser.add_argument('--offset-x-mm', type=float, default=0, metavar='MM',
                         help='Shift all labels horizontally. Positive values move right')
     parser.add_argument('--offset-y-mm', type=float, default=0, metavar='MM',
@@ -535,8 +546,9 @@ def main(argv=None):
     parser.add_argument('--preview', nargs='?', type=int, const=1, metavar='SHEET',
                         help='Also save a PNG preview of the chosen sheet (default: first sheet)')
     args = parser.parse_args(argv)
+    slot_size = FOUR_BY_SIX if args.four_by_six else (A4[0] / 2, A4[1] / 2)
     placement = LabelPlacement(args.scale, args.offset_x_mm, args.offset_y_mm)
-    placement.geometry()
+    placement.geometry(slot_size)
     if args.dry_run and args.preview is not None:
         parser.error('--preview requires output. Omit --dry-run to make a preview.')
     started = time.monotonic()
@@ -566,7 +578,9 @@ def main(argv=None):
                     raise LayoutError(f'Duplicate shipping label: {location}; already present in {seen_labels[digest]}.')
                 seen_labels[digest] = location
             batches.append((path, labels))
-            print(f'{path.name}: {len(labels)} labels -> {(len(labels) + 3) // 4} A4 pages', flush=True)
+            page_count = len(labels) if args.four_by_six else (len(labels) + 3) // 4
+            page_unit = '4x6 pages' if args.four_by_six else 'A4 pages'
+            print(f'{path.name}: {len(labels)} labels -> {page_count} {page_unit}', flush=True)
         except (LayoutError, OSError, RuntimeError) as error:
             errors.append(f'{path.name}: {error}')
     if errors:
@@ -576,7 +590,7 @@ def main(argv=None):
     if args.dry_run:
         print(f'Validated {parcels} labels, {units} ordered units. No output created.')
         return
-    pages = (parcels + 3) // 4
+    pages = parcels if args.four_by_six else (parcels + 3) // 4
     if args.preview is not None and not 1 <= args.preview <= pages:
         raise LayoutError(f'Preview sheet must be between 1 and {pages}.')
     preview = destination.with_name(f'{destination.stem}-preview-{args.preview}.png') if args.preview is not None else None
@@ -592,7 +606,8 @@ def main(argv=None):
     # Replace the prior final PDF only after the new one is fully written.
     with tempfile.TemporaryDirectory(prefix='.amazon-labels-', dir=destination.parent) as temporary:
         stage = Path(temporary)
-        render_labels([label for _, labels in batches for label in labels], stage / 'labels.pdf', fonts, placement)
+        render_labels([label for _, labels in batches for label in labels], stage / 'labels.pdf', fonts, placement,
+                      four_by_six=args.four_by_six)
         if args.packing_list:
             render_packing_list(batches, stage / 'packing-list.pdf', fonts)
         if preview is not None:
@@ -607,7 +622,10 @@ def main(argv=None):
     print(f'Output: {destination}')
     if preview is not None:
         print(f'Preview: {preview}')
-    print('Print the PDF on A4 at Actual size / 100%, one PDF page per sheet.')
+    if args.four_by_six:
+        print('Print the PDF on 4x6" label paper at Actual size / 100%, one PDF page per label.')
+    else:
+        print('Print the PDF on A4 at Actual size / 100%, one PDF page per sheet.')
 
 
 if __name__ == '__main__':
