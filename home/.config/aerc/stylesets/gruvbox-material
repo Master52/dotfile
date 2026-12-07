@@ -1,0 +1,59 @@
+# Match the desktop Gruvbox Material palette with explicit selection colors.
+*.default = true
+*.normal = true
+*.fg = #d4be98
+*.bg = #282828
+
+border.fg = #7c6f64
+title.bg = #32302f
+title.fg = #d8a657
+title.bold = true
+header.fg = #7daea3
+header.bold = true
+tab.bg = #32302f
+tab.fg = #bdae93
+statusline_*.bg = #32302f
+statusline_*.dim = false
+*error.fg = #ea6962
+*warning.fg = #d8a657
+*success.fg = #a9b665
+msglist_unread.bold = true
+msglist_unread.fg = #a9b665
+dirlist_unread.fg = #a9b665
+dirlist_recent.fg = #89b482
+msglist_flagged.fg = #d8a657
+msglist_marked.bg = #504945
+msglist_marked.fg = #f2e5bc
+msglist_marked.bold = true
+msglist_deleted.dim = true
+completion_*.bg = #32302f
+completion_description.fg = #bdae93
+completion_description.dim = false
+selector_focused.bg = #d8a657
+selector_focused.fg = #1d2021
+selector_focused.bold = true
+selector_chooser.bold = true
+*_pill.bg = #d8a657
+*_pill.fg = #1d2021
+
+*.selected.bg = #d8a657
+*.selected.fg = #1d2021
+*.selected.bold = true
+*.selected.dim = false
+*.selected.reverse = false
+
+[viewer]
+url.fg = #d8a657
+url.underline = true
+header.fg = #7daea3
+header.bold = true
+signature.fg = #bdae93
+signature.dim = false
+diff_meta.bold = true
+diff_chunk.fg = #7daea3
+diff_add.fg = #a9b665
+diff_del.fg = #ea6962
+diff_whitespace.bg = #ea6962
+quote_*.fg = #89b482
+quote_*.dim = false
+code.fg = #d8a657
