@@ -1,0 +1,15 @@
+X-Mailer: aerc {{version}}
+
+Forwarded message from {{.OriginalFrom | names | join ", "}} on {{dateFormat .OriginalDate "Mon Jan 2, 2006 at 3:04 PM"}}:
+{{ if eq .OriginalMIMEType "text/html" -}}
+{{ exec `w3m -dump -T text/html -I UTF-8 -O UTF-8` .OriginalText }}
+{{- else -}}
+{{.OriginalText}}
+{{- end }}
+{{ with .Body -}}
+{{.}}
+{{- end }}
+{{- with .Signature }}
+
+{{.}}
+{{- end }}
