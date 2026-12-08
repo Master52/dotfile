@@ -43,12 +43,15 @@ alias csx="cd ~/.config/sxhkd/"
 alias vsx="nvim ~/.config/sxhkd/sxhkdrc"
 alias vb="nvim ~/.bashrc"
 alias ll="ls -al"
+alias xx="xdg-open "
 
 # Default graphical terminal.
 export TERMINAL=kitty
 export EDITOR=nvim
 export VISUAL=nvim
 
+
+alias lp2="lp -d-H30C-lite -o PageSize=w288h432 "
 
 # Added by Antigravity CLI installer
 export PATH="/home/master/.local/bin:$PATH"
