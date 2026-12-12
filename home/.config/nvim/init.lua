@@ -188,3 +188,38 @@ vim.api.nvim_set_hl(0, "MinuetVirtualText", { link = "Comment" })
 vim.api.nvim_create_autocmd("ColorScheme", {
   callback = function() vim.api.nvim_set_hl(0, "MinuetVirtualText", { link = "Comment" }) end,
 })
+
+
+---HTML---
+vim.keymap.set('n', '<leader>h1', 'o<h1><CR><CR><++><CR><CR></h1><Esc>2kcf>', { desc = 'Insert H1 block' })
+vim.keymap.set('n', '<leader>h2', 'o<h2><CR><CR><++><CR><CR></h2><Esc>2kcf>', { desc = 'Insert H2 block' })
+vim.keymap.set('n', '<leader>h3', 'o<h3><CR><CR><++><CR><CR></h3><Esc>3kcf>', { desc = 'Insert H3 block' })
+vim.keymap.set('n', '<leader>h4', 'o<h4><CR><CR><++><CR><CR></h4><Esc>4kcf>', { desc = 'Insert H4 block' })
+vim.keymap.set('n', '<leader>h5', 'o<h5><CR><CR><++><CR><CR></h5><Esc>5kcf>', { desc = 'Insert H5 block' })
+vim.keymap.set('n', '<leader>h6', 'o<h6><CR><CR><++><CR><CR></h6><Esc>6kcf>', { desc = 'Insert H6 block' })
+vim.keymap.set('n', '<leader>div', 'o<div><CR><CR><++><CR><CR></div><Esc>6kcf>', { desc = 'div element' })
+vim.keymap.set('n', '<leader>p', 'o<p><CR><CR><++><CR><CR></p><Esc>6kcf>', { desc = 'paragraph element' })
+
+-- Normal mode: insert tag and start typing inside it
+vim.keymap.set('n', '<leader>b', 'i<b></b><Esc>F<i', { desc = 'Insert bold tag' })
+vim.keymap.set('n', '<leader>i', 'i<em></em><Esc>F<i', { desc = 'Insert italic tag' })
+vim.keymap.set('n', '<leader>u', 'i<u></u><Esc>F<i', { desc = 'Insert underline tag' })
+
+-- Visual mode: highlight text and wrap it in bold/italic/underline
+vim.keymap.set('v', '<leader>b', 'c<b><C-r>"</b><Esc>', { desc = 'Wrap selection in bold' })
+vim.keymap.set('v', '<leader>i', 'c<em><C-r>"</em><Esc>', { desc = 'Wrap selection in italic' })
+vim.keymap.set('v', '<leader>u', 'c<u><C-r>"</u><Esc>', { desc = 'Wrap selection in underline' })
+
+
+
+--ARZI TEMPLATE--
+---- Insert Arzi template and jump to the first <++> placeholder
+vim.keymap.set('n', '<leader>ar', function()
+  vim.cmd('0r ~/dotfile/home/.config/nvim/arzi_temp.html')
+  vim.fn.search('<++>')
+  vim.cmd('normal! cf>')
+end, { desc = 'Insert Arzi Template' })
+
+-- Jump to the next <++> placeholder and enter Insert mode
+vim.keymap.set('n', '<leader><leader>', '/<++><CR>cf>', { desc = 'Jump to next placeholder' })
+vim.keymap.set('i', '<C-j>', '<Esc>/<++><CR>cf>', { desc = 'Jump to next placeholder' })
