@@ -55,7 +55,7 @@ nohup "$HOME/.local/bin/battery-notify" >>"$HOME/.cache/desktop-battery.log" 2>&
 nohup "$HOME/.local/bin/mail-watch" >>"$HOME/.cache/mail-watch.log" 2>&1 </dev/null &
 
 # Keep messaging connected without opening a terminal window.
-"$HOME/.local/bin/nchat-background" >>"$HOME/.cache/nchat-background.log" 2>&1
+#"$HOME/.local/bin/nchat-background" >>"$HOME/.cache/nchat-background.log" 2>&1
 
 # Transmission continues downloading after the terminal client is closed.
 nohup "$HOME/.local/bin/torrent-background" >>"$HOME/.cache/torrent-background.log" 2>&1 </dev/null &
