@@ -18,6 +18,7 @@ vim.keymap.set('n', 'j', function() return vim.v.count == 0 and 'gj' or 'j' end,
 vim.keymap.set('n', 'k', function() return vim.v.count == 0 and 'gk' or 'k' end, { expr = true })
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
+vim.opt.smartindent = true
 vim.opt.incsearch = true
 vim.opt.hlsearch = true
 vim.opt.splitright = true
@@ -27,6 +28,7 @@ vim.opt.completeopt = { 'menu', 'menuone', 'noselect' }
 vim.opt.complete = { '.', 'w', 'b', 'u', 'i' }
 vim.g.mapleader = ' '
 require('shortcut_guide').setup()
+require('fzf').setup()
 require('markdown_setup').setup()
 
 vim.api.nvim_create_autocmd('FileType', {
@@ -62,7 +64,7 @@ local function build()
     end
     executable = vim.fn.fnamemodify(source, ':r')
     command = compiler .. ' -std=c17 -Wall -Wextra -Wpedantic -g '
-      .. vim.fn.shellescape(source) .. ' -o ' .. vim.fn.shellescape(executable)
+    .. vim.fn.shellescape(source) .. ' -o ' .. vim.fn.shellescape(executable)
   end
   local previous = vim.bo.makeprg
   vim.bo.makeprg = command
@@ -198,7 +200,7 @@ vim.keymap.set('n', '<leader>h4', 'o<h4><CR><CR><++><CR><CR></h4><Esc>4kcf>', { 
 vim.keymap.set('n', '<leader>h5', 'o<h5><CR><CR><++><CR><CR></h5><Esc>5kcf>', { desc = 'Insert H5 block' })
 vim.keymap.set('n', '<leader>h6', 'o<h6><CR><CR><++><CR><CR></h6><Esc>6kcf>', { desc = 'Insert H6 block' })
 vim.keymap.set('n', '<leader>div', 'o<div><CR><CR><++><CR><CR></div><Esc>6kcf>', { desc = 'div element' })
-vim.keymap.set('n', '<leader>p', 'o<p><CR><CR><++><CR><CR></p><Esc>6kcf>', { desc = 'paragraph element' })
+vim.keymap.set('n', '<leader>pg', 'o<p><CR><CR><++><CR><CR></p><Esc>6kcf>', { desc = 'paragraph element' })
 
 -- Normal mode: insert tag and start typing inside it
 vim.keymap.set('n', '<leader>b', 'i<b></b><Esc>F<i', { desc = 'Insert bold tag' })
@@ -221,5 +223,32 @@ vim.keymap.set('n', '<leader>ar', function()
 end, { desc = 'Insert Arzi Template' })
 
 -- Jump to the next <++> placeholder and enter Insert mode
-vim.keymap.set('n', '<leader><leader>', '/<++><CR>cf>', { desc = 'Jump to next placeholder' })
+vim.keymap.set('n', '<leader><leader><leader>', '/<++><CR>cf>', { desc = 'Jump to next placeholder' })
 vim.keymap.set('i', '<C-j>', '<Esc>/<++><CR>cf>', { desc = 'Jump to next placeholder' })
+
+
+
+vim.g.html_indent_inctags = "html,body,head,tbody"
+
+-- -- Enable filetype indentation & indent inside <html>, <head>, <body>
+-- Auto-indent on save
+vim.api.nvim_create_autocmd("BufWritePre", {
+  pattern = { "*.html", "*.css", "*.js", "*.lua" }, -- Add or remove extensions as needed
+  callback = function()
+    local view = vim.fn.winsaveview() -- Save cursor & scroll position
+    vim.cmd("normal! gg=G")            -- Auto-indent the entire file
+    vim.fn.winrestview(view)          -- Restore cursor & scroll position
+  end,
+})
+
+vim.keymap.set("n", "<leader>r", ":source $MYVIMRC<CR>", { desc = "Reload Neovim Config" })
+
+
+
+vim.opt.expandtab = true  -- Use spaces instead of raw tab characters
+vim.opt.tabstop = 2       -- Visual width of a tab (2 spaces instead of 8)
+vim.opt.shiftwidth = 2    -- Spaces used for auto-indent (gg=G and >>)
+vim.opt.softtabstop = 2   -- Spaces inserted/deleted when pressing Tab/Backspace
+
+require('which-key').setup()
+
