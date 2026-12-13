@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Bank Application</title>
+<style>
+  @page {
+    size: A4;
+    margin: 20mm 22mm;
+  }
+
+  body {
+    font-family: "Noto Serif", "Noto Serif Devanagari", "DejaVu Serif", serif;
+    font-size: 11pt;
+    line-height: 1.5;
+    color: #111111;
+    margin: 0;
+    padding: 0;
+  }
+
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+  }
+
+  .date-box {
+    font-weight: bold;
+    white-space: nowrap;
+  }
+
+  .subject {
+    margin: 18px 0;
+    padding: 8px 12px;
+    background-color: #f7f7f7;
+    border-left: 3px solid #222222;
+    font-weight: bold;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0 18px 0;
+  }
+
+  th, td {
+    border: 1px solid #cccccc;
+    padding: 7px 11px;
+    text-align: left;
+  }
+
+  th {
+    background-color: #f2f2f2;
+    width: 36%;
+    font-weight: bold;
+  }
+
+  .reason-box {
+    margin: 12px 0 16px 0;
+  }
+
+  .footer-sign {
+    margin-top: 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .enclosures {
+    font-size: 10pt;
+    color: #333333;
+  }
+
+  .signature-block {
+    text-align: right;
+  }
+
+  .sig-line {
+    margin-top: 38px;
+    border-top: 1px solid #333333;
+    padding-top: 4px;
+    min-width: 190px;
+    display: inline-block;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="header-row">
+  <div class="recipient">
+    <strong>To,</strong><br>
+    The Branch Manager,<br>
+    <++><br>
+    <++>
+  </div>
+  <div class="date-box">
+    Date: <++>
+  </div>
+</div>
+
+<div class="subject">
+  Subject: Application for <++>
+</div>
+
+<p><strong>Respected Sir/Madam,</strong></p>
+
+<p>I am writing to request you to kindly <++> for my <++> account held at your branch.</p>
+
+<p>My account details are as follows:</p>
+
+<table>
+  <tr>
+    <th>Account Holder Name</th>
+    <td><++></td>
+  </tr>
+  <tr>
+    <th>Account Number</th>
+    <td><++></td>
+  </tr>
+  <tr>
+    <th>Registered Mobile Number</th>
+    <td><++></td>
+  </tr>
+  <tr>
+    <th>CIF / Customer ID</th>
+    <td><++></td>
+  </tr>
+</table>
+
+<div class="reason-box">
+  <strong>Reason / Additional Details:</strong><br>
+  <++>
+</div>
+
+<p>I have attached self-attested copies of my <++> for verification. I kindly request you to process this at your earliest convenience.</p>
+
+<p>Thanking you.</p>
+
+<div class="footer-sign">
+  <div class="enclosures">
+    <strong>Enclosures:</strong><br>
+    <++>
+  </div>
+  <div class="signature-block">
+    Yours faithfully,<br>
+    <div class="sig-line">
+      <strong><++></strong><br>
+      Phone: <++>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
+

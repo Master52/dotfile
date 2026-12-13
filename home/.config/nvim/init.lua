@@ -213,6 +213,10 @@ vim.keymap.set('v', '<leader>i', 'c<em><C-r>"</em><Esc>', { desc = 'Wrap selecti
 vim.keymap.set('v', '<leader>u', 'c<u><C-r>"</u><Esc>', { desc = 'Wrap selection in underline' })
 
 
+-- Jump to the next <++> placeholder and enter Insert mode
+vim.keymap.set('n', '<leader><leader>', '/<++><CR>cf>', { desc = 'Jump to next placeholder' })
+vim.keymap.set('i', '<C-j>', '<Esc>/<++><CR>cf>', { desc = 'Jump to next placeholder' })
+
 
 --ARZI TEMPLATE--
 ---- Insert Arzi template and jump to the first <++> placeholder
@@ -252,3 +256,16 @@ vim.opt.softtabstop = 2   -- Spaces inserted/deleted when pressing Tab/Backspace
 
 require('which-key').setup()
 
+-- Bank Kemplate
+-- Insert Bank Template
+vim.keymap.set('n', '<leader>tbe', function()
+  vim.cmd('0r ~/dotfile/home/.config/nvim/bank_temp.html')
+  vim.fn.search('<++>')
+  vim.cmd('normal! cf>')
+end, { desc = 'Insert Bank template' })
+-- Insert Bank Template
+vim.keymap.set('n', '<leader>tbh', function()
+  vim.cmd('0r ~/dotfile/home/.config/nvim/bank_temp_hindi.html')
+  vim.fn.search('<++>')
+  vim.cmd('normal! cf>')
+end, { desc = 'Insert Bank template' })
